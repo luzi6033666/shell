@@ -16,17 +16,23 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Sync Nexttrace
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          LATEST=$(curl -sL "https://api.github.com/repos/sjlleo/nexttrace/releases/latest" | grep '"tag_name"' | cut -d'"' -f4)
+          LATEST=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/sjlleo/nexttrace/releases/latest" | grep '"tag_name"' | cut -d'"' -f4 || true)
           CURRENT=$(cat Nexttrace/version.txt 2>/dev/null || echo "none")
           echo "Nexttrace: current=$CURRENT latest=$LATEST"
+          if [ -z "$LATEST" ]; then
+            echo "::warning::Nexttrace latest tag 为空（API 限流或网络问题），跳过本步，不动现有二进制"
+            exit 0
+          fi
           if [ "$LATEST" != "$CURRENT" ]; then
             BASE="https://github.com/sjlleo/nexttrace/releases/download/${LATEST}"
-            curl -sL -o Nexttrace/nexttrace_linux_amd64 "${BASE}/nexttrace_linux_amd64"
-            curl -sL -o Nexttrace/nexttrace_linux_386   "${BASE}/nexttrace_linux_386"
-            curl -sL -o Nexttrace/nexttrace_linux_arm64 "${BASE}/nexttrace_linux_arm64"
-            curl -sL -o Nexttrace/nexttrace_linux_armv7 "${BASE}/nexttrace_linux_armv7"
-            curl -sL -o Nexttrace/nexttrace_linux_mips  "${BASE}/nexttrace_linux_mips"
+            curl -fsSL -o Nexttrace/nexttrace_linux_amd64 "${BASE}/nexttrace_linux_amd64"
+            curl -fsSL -o Nexttrace/nexttrace_linux_386   "${BASE}/nexttrace_linux_386"
+            curl -fsSL -o Nexttrace/nexttrace_linux_arm64 "${BASE}/nexttrace_linux_arm64"
+            curl -fsSL -o Nexttrace/nexttrace_linux_armv7 "${BASE}/nexttrace_linux_armv7"
+            curl -fsSL -o Nexttrace/nexttrace_linux_mips  "${BASE}/nexttrace_linux_mips"
             echo "${LATEST}" > Nexttrace/version.txt
             echo "NEXTTRACE_UPDATED=true" >> $GITHUB_ENV
             echo "NEXTTRACE_VER=${LATEST}" >> $GITHUB_ENV
@@ -36,19 +42,22 @@ jobs:
           fi
 
       - name: Sync curl-impersonate
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          LATEST=$(curl -sL "https://api.github.com/repos/lwthiker/curl-impersonate/releases/latest" | grep '"tag_name"' | cut -d'"' -f4)
+          LATEST=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/lwthiker/curl-impersonate/releases/latest" | grep '"tag_name"' | cut -d'"' -f4 || true)
           CURRENT=$(cat curl-impersonate/version.txt 2>/dev/null || echo "none")
           echo "curl-impersonate: current=$CURRENT latest=$LATEST"
+          if [ -z "$LATEST" ]; then
+            echo "::warning::curl-impersonate latest tag 为空（API 限流或网络问题），跳过本步，不动现有二进制"
+            exit 0
+          fi
           if [ "$LATEST" != "$CURRENT" ]; then
             BASE="https://github.com/lwthiker/curl-impersonate/releases/download/${LATEST}"
             # 下载各平台压缩包并解压出 curl-impersonate-chrome 二进制
-            curl -sL -o /tmp/ci_x86_64.tar.gz  "${BASE}/curl-impersonate-${LATEST}.x86_64-linux-gnu.tar.gz"
-            curl -sL -o /tmp/ci_aarch64.tar.gz "${BASE}/curl-impersonate-${LATEST}.aarch64-linux-gnu.tar.gz"
-            curl -sL -o /tmp/ci_arm.tar.gz     "${BASE}/curl-impersonate-${LATEST}.arm-linux-gnueabihf.tar.gz"
-            tar -xzf /tmp/ci_x86_64.tar.gz  -C /tmp/ci_x86_64  --wildcards "curl-impersonate-chrome" 2>/dev/null || (mkdir -p /tmp/ci_x86_64  && tar -xzf /tmp/ci_x86_64.tar.gz  -C /tmp/ci_x86_64)
-            tar -xzf /tmp/ci_aarch64.tar.gz -C /tmp/ci_aarch64 --wildcards "curl-impersonate-chrome" 2>/dev/null || (mkdir -p /tmp/ci_aarch64 && tar -xzf /tmp/ci_aarch64.tar.gz -C /tmp/ci_aarch64)
-            tar -xzf /tmp/ci_arm.tar.gz     -C /tmp/ci_arm     --wildcards "curl-impersonate-chrome" 2>/dev/null || (mkdir -p /tmp/ci_arm     && tar -xzf /tmp/ci_arm.tar.gz     -C /tmp/ci_arm)
+            curl -fsSL -o /tmp/ci_x86_64.tar.gz  "${BASE}/curl-impersonate-${LATEST}.x86_64-linux-gnu.tar.gz"
+            curl -fsSL -o /tmp/ci_aarch64.tar.gz "${BASE}/curl-impersonate-${LATEST}.aarch64-linux-gnu.tar.gz"
+            curl -fsSL -o /tmp/ci_arm.tar.gz     "${BASE}/curl-impersonate-${LATEST}.arm-linux-gnueabihf.tar.gz"
             mkdir -p /tmp/ci_x86_64 /tmp/ci_aarch64 /tmp/ci_arm
             tar -xzf /tmp/ci_x86_64.tar.gz  -C /tmp/ci_x86_64
             tar -xzf /tmp/ci_aarch64.tar.gz -C /tmp/ci_aarch64
